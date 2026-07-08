@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Cooperativa Alfa — Atendimento</title>
+<style>
+  :root{
+    --azul:#123a6b; --azul2:#1c5aa8; --cinza:#f4f6f9; --borda:#dbe2ea;
+    --erro:#b3261e; --ok:#1e7d32;
+  }
+  *{box-sizing:border-box;}
+  body{
+    font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+    background:var(--cinza); margin:0; padding:0; color:#1c1c1c;
+  }
+  header{
+    background:var(--azul); color:#fff; padding:20px 32px;
+  }
+  header h1{margin:0; font-size:20px; font-weight:600;}
+  header p{margin:4px 0 0; font-size:13px; opacity:.85;}
+  main{
+    max-width:640px; margin:32px auto; background:#fff; border:1px solid var(--borda);
+    border-radius:10px; padding:28px 32px;
+  }
+  h2{font-size:16px; margin-top:0;}
+  label{display:block; font-size:13px; font-weight:600; margin:14px 0 4px;}
+  input{
+    width:100%; padding:9px 10px; border:1px solid var(--borda); border-radius:6px;
+    font-size:14px;
+  }
+  input:focus{outline:2px solid var(--azul2); border-color:var(--azul2);}
+  button{
+    margin-top:16px; background:var(--azul2); color:#fff; border:none;
+    padding:10px 18px; border-radius:6px; font-size:14px; cursor:pointer;
+  }
+  button.secundario{background:#fff; color:var(--azul2); border:1px solid var(--azul2);}
+  button:hover{filter:brightness(1.08);}
+  .linha{display:flex; gap:12px;}
+  .linha > div{flex:1;}
+  #resultado{margin-top:20px; padding:14px 16px; border-radius:8px; font-size:14px; display:none;}
+  #resultado.ok{background:#eaf6ea; border:1px solid var(--ok); color:var(--ok); display:block;}
+  #resultado.erro{background:#fbeceb; border:1px solid var(--erro); color:var(--erro); display:block;}
+  .campo-dado{margin:4px 0;}
+  .campo-dado b{display:inline-block; width:90px;}
+  .legado{font-size:12px; margin-top:10px; opacity:.75;}
+  hr{border:none; border-top:1px solid var(--borda); margin:24px 0;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Cooperativa Financeira Alfa</h1>
+  <p>Consulta e atualização de cadastro de clientes</p>
+</header>
+
+<main>
+  <h2>Consultar cliente</h2>
+  <label for="codigoConsulta">Código do cliente</label>
+  <input id="codigoConsulta" type="number" placeholder="Ex: 1" />
+  <button onclick="consultar()">Consultar</button>
+
+  <div id="resultado"></div>
+
+  <hr>
+
+  <h2>Atualizar contato</h2>
+  <p style="font-size:13px; color:#555; margin-top:-8px;">Consulte um cliente primeiro para habilitar a edição.</p>
+  <div class="linha">
+    <div>
+      <label for="telefone">Telefone</label>
+      <input id="telefone" type="text" placeholder="31999998888" disabled />
+    </div>
+    <div>
+      <label for="email">E-mail</label>
+      <input id="email" type="text" placeholder="nome@dominio.com" disabled />
+    </div>
+  </div>
+  <button id="btnSalvar" class="secundario" onclick="salvar()" disabled>Salvar alterações</button>
+</main>
+
+<script>
+let codigoAtual = null;
+
+async function consultar() {
+  const codigo = document.getElementById('codigoConsulta').value;
+  const resultado = document.getElementById('resultado');
+  const btnSalvar = document.getElementById('btnSalvar');
+  const telefone = document.getElementById('telefone');
+  const email = document.getElementById('email');
+
+  if (!codigo) return;
+
+  const resp = await fetch(`/api/clientes/${codigo}`);
+  const dados = await resp.json();
+
+  if (!resp.ok) {
+    resultado.className = 'erro';
+    resultado.innerHTML = `<b>${dados.codigo}</b> — ${dados.mensagem}`;
+    btnSalvar.disabled = true;
+    telefone.disabled = true;
+    email.disabled = true;
+    codigoAtual = null;
+    return;
+  }
+
+  codigoAtual = dados.codigo;
+  resultado.className = 'ok';
+  resultado.innerHTML = `
+    <div class="campo-dado"><b>Código:</b> ${dados.codigo}</div>
+    <div class="campo-dado"><b>Nome:</b> ${dados.nome}</div>
+    <div class="campo-dado"><b>Telefone:</b> ${dados.telefone}</div>
+    <div class="campo-dado"><b>E-mail:</b> ${dados.email}</div>
+    <div class="legado">Processado pelo legado COBOL — status ${dados.processadoPeloLegado.status}: ${dados.processadoPeloLegado.mensagem}</div>
+  `;
+
+  telefone.value = dados.telefone;
+  email.value = dados.email;
+  telefone.disabled = false;
+  email.disabled = false;
+  btnSalvar.disabled = false;
+}
+
+async function salvar() {
+  if (!codigoAtual) return;
+  const resultado = document.getElementById('resultado');
+  const telefone = document.getElementById('telefone').value;
+  const email = document.getElementById('email').value;
+
+  const resp = await fetch(`/api/clientes/${codigoAtual}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ telefone, email })
+  });
+  const dados = await resp.json();
+
+  if (!resp.ok) {
+    resultado.className = 'erro';
+    resultado.innerHTML = `<b>Validação do legado (${dados.codigo}):</b> ${dados.mensagem}`;
+    return;
+  }
+
+  resultado.className = 'ok';
+  resultado.innerHTML = `
+    <div class="campo-dado"><b>Código:</b> ${dados.codigo}</div>
+    <div class="campo-dado"><b>Nome:</b> ${dados.nome}</div>
+    <div class="campo-dado"><b>Telefone:</b> ${dados.telefone}</div>
+    <div class="campo-dado"><b>E-mail:</b> ${dados.email}</div>
+    <div class="legado">Alteração validada e persistida — ${dados.processadoPeloLegado.mensagem}</div>
+  `;
+}
+</script>
+
+</body>
+</html>
